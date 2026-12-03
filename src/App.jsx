@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
-const Hero3D = lazy(() => import('./Hero3D.jsx'))
 
 const PHONE_DISPLAY = '+91 91718 56791'
 const PHONE_TEL = '+919171856791'
@@ -53,21 +52,38 @@ const STEPS = [
   ['Execution', 'Work begins with regular updates.'],
 ]
 
+function Tilt3D({ children }) {
+  const ref = useRef(null)
+  const move = (e) => {
+    const el = ref.current, r = el.getBoundingClientRect()
+    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5
+    el.style.transform = `rotateY(${x * 24}deg) rotateX(${-y * 18}deg)`
+  }
+  const reset = () => { ref.current.style.transform = '' }
+  return (
+    <div className="stage3d" onPointerMove={move} onPointerLeave={reset} onPointerUp={reset}>
+      <div className="frame3d" ref={ref}>{children}</div>
+    </div>
+  )
+}
+
 function BgVideo() {
   const ref = useRef(null)
   const [muted, setMuted] = useState(true)
+  const [blocked, setBlocked] = useState(false)
   useEffect(() => {
     const v = ref.current
     v.volume = 0.15 // low volume
-    const sync = () => setMuted(v.muted)
+    const sync = () => { setMuted(v.muted); if (!v.muted) setBlocked(false) }
     v.addEventListener('volumechange', sync)
     // Sound on by default. Browsers block autoplay with sound until the visitor interacts,
     // so if that is refused we start muted and turn sound on at the first click/key/touch.
-    const events = ['pointerdown', 'keydown', 'touchend']
+    const events = ['pointerdown', 'mousedown', 'click', 'keydown', 'touchstart', 'touchend']
     const unlock = () => { v.muted = false; v.play().catch(() => {}); off() }
     const off = () => events.forEach((e) => window.removeEventListener(e, unlock))
     v.muted = false
     v.play().catch(() => {
+      setBlocked(true)
       v.muted = true
       v.play().catch(() => {})
       events.forEach((e) => window.addEventListener(e, unlock, { once: true }))
@@ -84,6 +100,7 @@ function BgVideo() {
   return (
     <>
       <video ref={ref} className="bg-video" src="/gallery/showcase.mp4" autoPlay loop playsInline preload="auto" aria-hidden="true" />
+      {blocked && muted && <div className="sound-prompt" role="status">🔊 Click or tap anywhere to play sound</div>}
       <button className="sound-btn" onClick={toggle} onPointerDown={(e) => e.stopPropagation()} aria-pressed={!muted} aria-label={muted ? 'Turn background video sound on (low volume)' : 'Mute background video'}>
         {muted ? '🔇 Sound off' : '🔈 Sound on'}
       </button>
@@ -175,26 +192,12 @@ export default function App() {
       </header>
 
       <main id="top">
-        <section className="hero-bg">
-        <BgVideo />
-        <div className="hero">
-          <div className="hero-text">
-            <p className="eyebrow">Infrastructure &amp; Consultancy</p>
-            <h1>Aum Infra and Consultancy Services</h1>
-            <p className="lead">Building and advising with care. Talk to us directly on WhatsApp for a quick response.</p>
-            <div className="actions">
-              <a className="btn" href={WA_CHAT} target="_blank" rel="noreferrer">Chat on WhatsApp</a>
-              <a className="btn btn-ghost" href={WA_CATALOG} target="_blank" rel="noreferrer">View catalog</a>
-            </div>
-          </div>
-          <div className="hero-3d-wrap">
-            <Suspense fallback={<div className="hero3d loading">Loading 3D…</div>}><Hero3D /></Suspense>
-            <p className="hint">Drag to rotate 3D model</p>
-          </div>
-        </div>
-        </section>
-
         <section id="services" className="section">
+          <h1 className="top-h">Aum Infra and Consultancy Services</h1>
+          <div className="actions center top-actions">
+            <a className="btn" href={WA_CHAT} target="_blank" rel="noreferrer">Chat on WhatsApp</a>
+            <a className="btn btn-ghost" href={WA_CATALOG} target="_blank" rel="noreferrer">View catalog</a>
+          </div>
           <h2>Our Services</h2>
           <div className="grid">
             {SERVICES.map((s) => (
@@ -210,6 +213,12 @@ export default function App() {
             ))}
           </div>
           <p className="note">Click a service for its full page with photos. Prices as listed on our <a href={WA_CATALOG} target="_blank" rel="noreferrer">WhatsApp catalog</a>.</p>
+        </section>
+
+        <section className="section showcase">
+          <h2>Our Work</h2>
+          <Tilt3D><BgVideo /></Tilt3D>
+          <p className="hint">Tilt your phone or drag on the screen</p>
         </section>
 
         <section id="about" className="section about">
